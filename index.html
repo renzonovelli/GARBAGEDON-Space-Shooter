@@ -387,51 +387,6 @@ function drawMiniBoss() {
 
 // ─── FINAL BOSS (wave 10) ─────────────────────────────────
 let boss=null;
-let bossMusicPlaying = false;
-function startBossMusic() {
-  if(bossMusicPlaying) return;
-  bossMusicPlaying = true;
-  stopBgMusic();
-
-  // Epic boss music — faster, more intense, minor key arpeggio
-  const bassNotes = [110, 110, 98, 98, 117, 117, 110, 110];
-  const melodyNotes = [440, 523, 494, 440, 392, 440, 466, 440];
-
-  function scheduleBassLoop() {
-    if(!bossMusicPlaying) return;
-    let t = audioCtx.currentTime;
-    bassNotes.forEach((freq, i) => {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
-      o.type = 'square';
-      o.frequency.setValueAtTime(freq, t + i * 0.18);
-      g.gain.setValueAtTime(0.06, t + i * 0.18);
-      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 0.15);
-      o.start(t + i * 0.18); o.stop(t + i * 0.18 + 0.16);
-    });
-    setTimeout(scheduleBassLoop, bassNotes.length * 180);
-  }
-
-  function scheduleMelodyLoop() {
-    if(!bossMusicPlaying) return;
-    let t = audioCtx.currentTime;
-    melodyNotes.forEach((freq, i) => {
-      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(freq, t + i * 0.18);
-      g.gain.setValueAtTime(0.04, t + i * 0.18);
-      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.18 + 0.14);
-      o.start(t + i * 0.18); o.stop(t + i * 0.18 + 0.15);
-    });
-    setTimeout(scheduleMelodyLoop, melodyNotes.length * 180);
-  }
-
-  scheduleBassLoop();
-  setTimeout(scheduleMelodyLoop, 90); // offset melody slightly
-}
-
-function stopBossMusic() { bossMusicPlaying = false; }
 
 // Death explosion sequence
 let bossDeathTimer = 0;
@@ -703,55 +658,124 @@ function playHit(){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o
 
 // ─── BACKGROUND MUSIC ─────────────────────────────────────
 let bgMusicPlaying = false;
+let bgNodes = [];
+
 function startBgMusic() {
   if(bgMusicPlaying) return;
   bgMusicPlaying = true;
+  bgNodes = [];
 
-  // Subtle 8-bit space loop — two oscillators: bass drone + slow melody
-  // Bass drone — deep pulsing low note
+  // Bass drone — continuous low hum, no setTimeout
   const bassOsc = audioCtx.createOscillator();
   const bassGain = audioCtx.createGain();
   const bassFilt = audioCtx.createBiquadFilter();
   bassOsc.connect(bassFilt); bassFilt.connect(bassGain); bassGain.connect(audioCtx.destination);
   bassOsc.type = 'square';
-  bassOsc.frequency.setValueAtTime(55, audioCtx.currentTime);
-  bassFilt.type = 'lowpass'; bassFilt.frequency.value = 200;
-  bassGain.gain.setValueAtTime(0.04, audioCtx.currentTime);
-  bassOsc.start();
+  bassOsc.frequency.value = 55;
+  bassFilt.type = 'lowpass'; bassFilt.frequency.value = 180;
+  bassGain.gain.value = 0.03;
 
-  // Slow LFO to pulse the bass volume
+  // LFO pulse on bass
   const lfo = audioCtx.createOscillator();
   const lfoGain = audioCtx.createGain();
   lfo.connect(lfoGain); lfoGain.connect(bassGain.gain);
-  lfo.frequency.value = 0.3;
-  lfoGain.gain.value = 0.03;
-  lfo.start();
+  lfo.frequency.value = 0.25; lfoGain.gain.value = 0.02;
 
-  // Melody — slow arpeggiated notes cycling
-  const melodyNotes = [220, 261, 329, 220, 196, 247, 220, 175];
+  bassOsc.start(); lfo.start();
+  bgNodes.push(bassOsc, lfo);
+
+  // Melody — pre-schedule 32 notes ahead using Web Audio clock, no setTimeout
+  const melodyNotes = [220,261,329,220,196,247,220,175,220,261,329,392,349,329,261,220];
   const melodyGain = audioCtx.createGain();
-  const melodyFilt = audioCtx.createBiquadFilter();
-  melodyFilt.type = 'lowpass'; melodyFilt.frequency.value = 800;
-  melodyGain.connect(melodyFilt); melodyFilt.connect(audioCtx.destination);
-  melodyGain.gain.setValueAtTime(0.03, audioCtx.currentTime);
+  melodyGain.gain.value = 0.025;
+  melodyGain.connect(audioCtx.destination);
+  const noteDur = 0.45;
+  const loopLen = melodyNotes.length * noteDur;
 
-  let noteIndex = 0;
-  function scheduleNote() {
+  function scheduleMelody(startTime) {
     if(!bgMusicPlaying) return;
-    const o = audioCtx.createOscillator();
-    o.connect(melodyGain);
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(melodyNotes[noteIndex % melodyNotes.length], audioCtx.currentTime);
-    o.start(audioCtx.currentTime);
-    o.stop(audioCtx.currentTime + 0.4);
-    noteIndex++;
-    setTimeout(scheduleNote, 500);
+    melodyNotes.forEach((freq, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.connect(g); g.connect(melodyGain);
+      o.type = 'triangle';
+      const t = startTime + i * noteDur;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.8, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + noteDur * 0.85);
+      o.start(t); o.stop(t + noteDur * 0.85);
+    });
+    // Schedule next loop just before this one ends
+    const nextStart = startTime + loopLen;
+    const delay = (nextStart - audioCtx.currentTime - 0.1) * 1000;
+    setTimeout(() => scheduleMelody(nextStart), Math.max(0, delay));
   }
-  scheduleNote();
+  scheduleMelody(audioCtx.currentTime + 0.1);
 }
 
 function stopBgMusic() {
   bgMusicPlaying = false;
+  bgNodes.forEach(n => { try { n.stop(); } catch(e){} });
+  bgNodes = [];
+}
+
+let bossMusicPlaying = false;
+let bossMusicNodes = [];
+
+function startBossMusic() {
+  if(bossMusicPlaying) return;
+  bossMusicPlaying = true;
+  stopBgMusic();
+  bossMusicNodes = [];
+
+  // Boss bass — faster, more intense
+  const bassOsc = audioCtx.createOscillator();
+  const bassGain = audioCtx.createGain();
+  bassOsc.connect(bassGain); bassGain.connect(audioCtx.destination);
+  bassOsc.type = 'square';
+  bassOsc.frequency.value = 110;
+  bassGain.gain.value = 0.05;
+  bassOsc.start();
+  bossMusicNodes.push(bassOsc);
+
+  // Boss melody — pre-scheduled lookahead
+  const bassNotes   = [110,110,98,98,117,117,110,98];
+  const melodyNotes = [440,523,494,440,392,440,466,440];
+  const noteDur = 0.17;
+  const loopLen = bassNotes.length * noteDur;
+
+  function scheduleBossLoop(startTime) {
+    if(!bossMusicPlaying) return;
+    bassNotes.forEach((freq, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      o.type = 'square';
+      const t = startTime + i * noteDur;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.055, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + noteDur * 0.85);
+      o.start(t); o.stop(t + noteDur * 0.85);
+    });
+    melodyNotes.forEach((freq, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.connect(g); g.connect(audioCtx.destination);
+      o.type = 'triangle';
+      const t = startTime + i * noteDur + 0.08;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.035, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + noteDur * 0.8);
+      o.start(t); o.stop(t + noteDur * 0.8);
+    });
+    const nextStart = startTime + loopLen;
+    const delay = (nextStart - audioCtx.currentTime - 0.1) * 1000;
+    setTimeout(() => scheduleBossLoop(nextStart), Math.max(0, delay));
+  }
+  scheduleBossLoop(audioCtx.currentTime + 0.1);
+}
+
+function stopBossMusic() {
+  bossMusicPlaying = false;
+  bossMusicNodes.forEach(n => { try { n.stop(); } catch(e){} });
+  bossMusicNodes = [];
 }
 
 const JANITOR_PHRASES = [
