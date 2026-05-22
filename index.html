@@ -40,7 +40,7 @@ function drawStars() {
 }
 
 // ─── PLAYER ───────────────────────────────────────────────
-const player = { x:canvas.width/2, y:canvas.height-80, w:28, h:32, speed:3.3, shootCooldown:0, shootRate:15, lives:3, invincible:0 };
+const player = { x:canvas.width/2, y:canvas.height-80, w:28, h:32, speed:3.3, shootCooldown:0, shootRate:18, lives:3, invincible:0 };
 function drawPlayer() {
   if(player.invincible>0 && Math.floor(player.invincible/4)%2===0) return;
   const x=Math.floor(player.x), y=Math.floor(player.y);
@@ -652,9 +652,44 @@ function handleInput() {
 
 // ─── AUDIO ────────────────────────────────────────────────
 const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-function playShoot(){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type='square';o.frequency.setValueAtTime(880,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(440,audioCtx.currentTime+0.08);g.gain.setValueAtTime(0.12,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.1);o.start();o.stop(audioCtx.currentTime+0.1);}
-function playExplosion(big=false){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type='sawtooth';o.frequency.setValueAtTime(big?80:220,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(big?20:40,audioCtx.currentTime+(big?0.6:0.25));g.gain.setValueAtTime(big?0.35:0.2,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+(big?0.6:0.25));o.start();o.stop(audioCtx.currentTime+(big?0.6:0.25));}
-function playHit(){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.connect(g);g.connect(audioCtx.destination);o.type='square';o.frequency.setValueAtTime(440,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(110,audioCtx.currentTime+0.4);g.gain.setValueAtTime(0.3,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.4);o.start();o.stop(audioCtx.currentTime+0.4);}
+let activeAudioNodes = 0;
+const MAX_AUDIO_NODES = 12;
+function playShoot(){
+  if(activeAudioNodes > MAX_AUDIO_NODES) return;
+  activeAudioNodes++;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.connect(g);g.connect(audioCtx.destination);o.type='square';
+  o.frequency.setValueAtTime(880,audioCtx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(440,audioCtx.currentTime+0.08);
+  g.gain.setValueAtTime(0.12,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.1);
+  o.start();o.stop(audioCtx.currentTime+0.1);
+  o.onended=()=>activeAudioNodes--;
+}
+function playExplosion(big=false){
+  if(activeAudioNodes > MAX_AUDIO_NODES) return;
+  activeAudioNodes++;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.connect(g);g.connect(audioCtx.destination);o.type='sawtooth';
+  o.frequency.setValueAtTime(big?80:220,audioCtx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(big?20:40,audioCtx.currentTime+(big?0.6:0.25));
+  g.gain.setValueAtTime(big?0.35:0.2,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+(big?0.6:0.25));
+  o.start();o.stop(audioCtx.currentTime+(big?0.6:0.25));
+  o.onended=()=>activeAudioNodes--;
+}
+function playHit(){
+  if(activeAudioNodes > MAX_AUDIO_NODES) return;
+  activeAudioNodes++;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.connect(g);g.connect(audioCtx.destination);o.type='square';
+  o.frequency.setValueAtTime(440,audioCtx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(110,audioCtx.currentTime+0.4);
+  g.gain.setValueAtTime(0.3,audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+0.4);
+  o.start();o.stop(audioCtx.currentTime+0.4);
+  o.onended=()=>activeAudioNodes--;
+}
 
 // ─── BACKGROUND MUSIC ─────────────────────────────────────
 let bgMusicPlaying = false;
