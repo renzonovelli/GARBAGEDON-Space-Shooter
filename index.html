@@ -597,7 +597,7 @@ function playWaveJingle() {
   let t = audioCtx.currentTime + 0.05;
   notes.forEach(freq => {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.connect(g); g.connect(audioCtx.destination);
+    o.connect(g); g.connect(masterGain);
     o.type = 'square';
     o.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.1, t);
@@ -652,13 +652,17 @@ function handleInput() {
 
 // ─── AUDIO ────────────────────────────────────────────────
 const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+const masterGain=audioCtx.createGain();
+masterGain.gain.value=0; // muted by default
+masterGain.connect(audioCtx.destination);
+let isMuted=true;
 let activeAudioNodes = 0;
 const MAX_AUDIO_NODES = 12;
 function playShoot(){
   if(activeAudioNodes > MAX_AUDIO_NODES) return;
   activeAudioNodes++;
   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-  o.connect(g);g.connect(audioCtx.destination);o.type='square';
+  o.connect(g);g.connect(masterGain);o.type='square';
   o.frequency.setValueAtTime(880,audioCtx.currentTime);
   o.frequency.exponentialRampToValueAtTime(440,audioCtx.currentTime+0.08);
   g.gain.setValueAtTime(0.12,audioCtx.currentTime);
@@ -670,7 +674,7 @@ function playExplosion(big=false){
   if(activeAudioNodes > MAX_AUDIO_NODES) return;
   activeAudioNodes++;
   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-  o.connect(g);g.connect(audioCtx.destination);o.type='sawtooth';
+  o.connect(g);g.connect(masterGain);o.type='sawtooth';
   o.frequency.setValueAtTime(big?80:220,audioCtx.currentTime);
   o.frequency.exponentialRampToValueAtTime(big?20:40,audioCtx.currentTime+(big?0.6:0.25));
   g.gain.setValueAtTime(big?0.35:0.2,audioCtx.currentTime);
@@ -682,7 +686,7 @@ function playHit(){
   if(activeAudioNodes > MAX_AUDIO_NODES) return;
   activeAudioNodes++;
   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-  o.connect(g);g.connect(audioCtx.destination);o.type='square';
+  o.connect(g);g.connect(masterGain);o.type='square';
   o.frequency.setValueAtTime(440,audioCtx.currentTime);
   o.frequency.exponentialRampToValueAtTime(110,audioCtx.currentTime+0.4);
   g.gain.setValueAtTime(0.3,audioCtx.currentTime);
@@ -704,7 +708,7 @@ function startBgMusic() {
   const bassOsc = audioCtx.createOscillator();
   const bassGain = audioCtx.createGain();
   const bassFilt = audioCtx.createBiquadFilter();
-  bassOsc.connect(bassFilt); bassFilt.connect(bassGain); bassGain.connect(audioCtx.destination);
+  bassOsc.connect(bassFilt); bassFilt.connect(bassGain); bassGain.connect(masterGain);
   bassOsc.type = 'square';
   bassOsc.frequency.value = 55;
   bassFilt.type = 'lowpass'; bassFilt.frequency.value = 180;
@@ -723,7 +727,7 @@ function startBgMusic() {
   const melodyNotes = [220,261,329,220,196,247,220,175,220,261,329,392,349,329,261,220];
   const melodyGain = audioCtx.createGain();
   melodyGain.gain.value = 0.025;
-  melodyGain.connect(audioCtx.destination);
+  melodyGain.connect(masterGain);
   const noteDur = 0.45;
   const loopLen = melodyNotes.length * noteDur;
 
@@ -765,7 +769,7 @@ function startBossMusic() {
   // Boss bass — faster, more intense
   const bassOsc = audioCtx.createOscillator();
   const bassGain = audioCtx.createGain();
-  bassOsc.connect(bassGain); bassGain.connect(audioCtx.destination);
+  bassOsc.connect(bassGain); bassGain.connect(masterGain);
   bassOsc.type = 'square';
   bassOsc.frequency.value = 110;
   bassGain.gain.value = 0.05;
@@ -782,7 +786,7 @@ function startBossMusic() {
     if(!bossMusicPlaying) return;
     bassNotes.forEach((freq, i) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
+      o.connect(g); g.connect(masterGain);
       o.type = 'square';
       const t = startTime + i * noteDur;
       o.frequency.value = freq;
@@ -792,7 +796,7 @@ function startBossMusic() {
     });
     melodyNotes.forEach((freq, i) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-      o.connect(g); g.connect(audioCtx.destination);
+      o.connect(g); g.connect(masterGain);
       o.type = 'triangle';
       const t = startTime + i * noteDur + 0.08;
       o.frequency.value = freq;
@@ -875,7 +879,7 @@ function playVictoryMusic() {
   let t = audioCtx.currentTime + 0.1;
   notes.forEach((freq, i) => {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.connect(g); g.connect(audioCtx.destination);
+    o.connect(g); g.connect(masterGain);
     o.type = 'square';
     o.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.12, t);
@@ -893,7 +897,7 @@ function playDefeatMusic() {
   let t = audioCtx.currentTime + 0.1;
   notes.forEach((freq, i) => {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.connect(g); g.connect(audioCtx.destination);
+    o.connect(g); g.connect(masterGain);
     o.type = 'sawtooth';
     o.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.14, t);
@@ -902,6 +906,49 @@ function playDefeatMusic() {
     t += durations[i];
   });
 }
+
+// ─── MUTE BUTTON ──────────────────────────────────────────
+function toggleMute(){
+  isMuted=!isMuted;
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  masterGain.gain.setTargetAtTime(isMuted?0:0.9, audioCtx.currentTime, 0.01);
+  muteBtn.textContent=isMuted?'PRESS M FOR SOUND':'SOUND ON (M)';
+  muteBtn.style.borderColor=isMuted?C.navy:C.mint;
+  muteBtn.style.color=isMuted?C.cream:C.mint;
+}
+const muteBtn=document.createElement('button');
+muteBtn.textContent='PRESS M FOR SOUND';
+muteBtn.title='Toggle sound (M)';
+muteBtn.style.cssText=`
+  position:absolute;top:8px;right:8px;z-index:1000;
+  padding:6px 12px;font-family:'Courier New',monospace;font-weight:bold;
+  font-size:12px;letter-spacing:2px;color:${C.cream};
+  background:${C.midnight};border:2px solid ${C.navy};border-radius:4px;
+  cursor:pointer;transition:transform 0.15s ease, box-shadow 0.15s ease;
+`;
+muteBtn.addEventListener('click', toggleMute);
+muteBtn.addEventListener('mouseenter',()=>{muteBtn.style.transform='scale(1.05)';});
+muteBtn.addEventListener('mouseleave',()=>{muteBtn.style.transform='scale(1)';muteBtn.style.boxShadow='none';});
+
+// Anchor button to the canvas (not the viewport) so it stays "on" the game
+const gameWrap=document.createElement('div');
+gameWrap.style.cssText='position:relative;line-height:0;';
+canvas.parentNode.insertBefore(gameWrap, canvas);
+gameWrap.appendChild(canvas);
+gameWrap.appendChild(muteBtn);
+
+// Pulse on load so players notice the button
+const pulseStyle=document.createElement('style');
+pulseStyle.textContent=`
+  @keyframes mutePulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(214,63,94,0.7); }
+    50%     { box-shadow: 0 0 0 10px rgba(214,63,94,0); }
+  }
+  .mute-pulse { animation: mutePulse 1.2s ease-out 3; }
+`;
+document.head.appendChild(pulseStyle);
+muteBtn.classList.add('mute-pulse');
+muteBtn.addEventListener('animationend',()=>muteBtn.classList.remove('mute-pulse'),{once:true});
 
 function drawGameOver() {
   playDefeatMusic();
@@ -1029,6 +1076,7 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'){
     if(gameState==='title'||gameState==='gameover'||gameState==='victory'){audioCtx.resume();gameState='playing';resetGame();startBgMusic();}
   }
+  if(e.code==='KeyM'){ toggleMute(); }
 });
 
 // ─── GAME LOOP ─────────────────────────────────────────────
