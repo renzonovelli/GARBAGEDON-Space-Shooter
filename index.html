@@ -2,16 +2,33 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>GARBAGEDON</title>
+<meta name="description" content="Clean up the galaxy! A retro space shooter against an army of trash.">
+<meta name="theme-color" content="#1E2247">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GARBAGEDON">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body { background: #0A0A0A; display: flex; align-items: center; justify-content: center; min-height: 100vh; font-family: 'Courier New', monospace; }
-  canvas { display: block; image-rendering: pixelated; border: 2px solid #2D3470; }
+  canvas { display: block; image-rendering: pixelated; border: 2px solid #2D3470; max-width: 100vw; max-height: 100vh; max-height: 100dvh; }
+  /* Phones and tablets: fill the screen, no scrolling or zooming */
+  html.touch, html.touch body { height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
+  html.touch body { min-height: 0; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 </style>
 </head>
 <body>
 <canvas id="gameCanvas" width="480" height="640"></canvas>
 <script>
+// Touch screens get tap / drag controls (keyboard play is unchanged)
+const IS_TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (IS_TOUCH) document.documentElement.classList.add('touch');
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 const C = {
@@ -912,12 +929,12 @@ function toggleMute(){
   isMuted=!isMuted;
   if(audioCtx.state==='suspended') audioCtx.resume();
   masterGain.gain.setTargetAtTime(isMuted?0:0.9, audioCtx.currentTime, 0.01);
-  muteBtn.textContent=isMuted?'PRESS M FOR SOUND':'SOUND ON (M)';
+  muteBtn.textContent=isMuted?(IS_TOUCH?'TAP FOR SOUND':'PRESS M FOR SOUND'):(IS_TOUCH?'SOUND ON':'SOUND ON (M)');
   muteBtn.style.borderColor=isMuted?C.navy:C.mint;
   muteBtn.style.color=isMuted?C.cream:C.mint;
 }
 const muteBtn=document.createElement('button');
-muteBtn.textContent='PRESS M FOR SOUND';
+muteBtn.textContent=IS_TOUCH?'TAP FOR SOUND':'PRESS M FOR SOUND';
 muteBtn.title='Toggle sound (M)';
 muteBtn.style.cssText=`
   position:absolute;top:8px;right:8px;z-index:1000;
@@ -951,6 +968,7 @@ muteBtn.classList.add('mute-pulse');
 muteBtn.addEventListener('animationend',()=>muteBtn.classList.remove('mute-pulse'),{once:true});
 
 function drawGameOver() {
+  if(touchId!==null){ touchId=null; keys['Space']=false; touchStartedAt=performance.now(); }
   playDefeatMusic();
   // dark overlay
   ctx.fillStyle='rgba(10,10,10,0.88)'; ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -986,12 +1004,13 @@ function drawGameOver() {
   if(Math.floor(Date.now()/600)%2===0) {
     ctx.fillStyle=C.crimson; ctx.fillRect(canvas.width/2-110,canvas.height/2+82,220,24);
     ctx.fillStyle=C.cream; ctx.font='bold 11px "Courier New"'; ctx.letterSpacing='2px';
-    ctx.fillText('PRESS SPACE TO TRY AGAIN',canvas.width/2,canvas.height/2+99);
+    ctx.fillText(IS_TOUCH?'TAP TO TRY AGAIN':'PRESS SPACE TO TRY AGAIN',canvas.width/2,canvas.height/2+99);
   }
   ctx.textAlign='left'; ctx.letterSpacing='0px';
 }
 
 function drawVictory() {
+  if(touchId!==null){ touchId=null; keys['Space']=false; touchStartedAt=performance.now(); }
   playVictoryMusic();
   // overlay with star background showing through
   ctx.fillStyle='rgba(10,10,10,0.82)'; ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -1029,7 +1048,7 @@ function drawVictory() {
   if(Math.floor(Date.now()/600)%2===0) {
     ctx.fillStyle=C.emerald; ctx.fillRect(canvas.width/2-110,canvas.height/2+90,220,24);
     ctx.fillStyle=C.midnight; ctx.font='bold 11px "Courier New"'; ctx.letterSpacing='2px';
-    ctx.fillText('PRESS SPACE TO REPLAY',canvas.width/2,canvas.height/2+107);
+    ctx.fillText(IS_TOUCH?'TAP TO REPLAY':'PRESS SPACE TO REPLAY',canvas.width/2,canvas.height/2+107);
   }
   ctx.textAlign='left'; ctx.letterSpacing='0px';
 }
@@ -1050,7 +1069,7 @@ function drawTitle() {
   ctx.fillStyle=C.navy; ctx.fillRect(60,ty+54,360,2);
   ctx.fillStyle=C.emerald; ctx.fillRect(120,ty+74,240,22);
   ctx.fillStyle=C.midnight; ctx.font='bold 12px "Courier New"'; ctx.letterSpacing='2px';
-  ctx.fillText('PRESS SPACE TO START',tx,ty+90);
+  ctx.fillText(IS_TOUCH?'TAP TO START':'PRESS SPACE TO START',tx,ty+90);
   player.x=tx-14; player.y=ty+130; drawPlayer();
   ctx.fillStyle=C.cream; ctx.font='10px "Courier New"'; ctx.letterSpacing='1px';
   ctx.fillText('SANITATION DIVISION',tx,ty+182);
@@ -1059,7 +1078,7 @@ function drawTitle() {
   ctx.fillStyle=C.taupe; ctx.font='10px "Courier New"'; ctx.letterSpacing='2px';
   ctx.fillText('MOVE',tx-80,cy+18); ctx.fillText('FIRE',tx+80,cy+18);
   ctx.fillStyle=C.cream; ctx.font='bold 11px "Courier New"';
-  ctx.fillText('ARROWS / WASD',tx-80,cy+34); ctx.fillText('SPACE',tx+80,cy+34);
+  ctx.fillText(IS_TOUCH?'DRAG FINGER':'ARROWS / WASD',tx-80,cy+34); ctx.fillText(IS_TOUCH?'AUTO':'SPACE',tx+80,cy+34);
   ctx.textAlign='left'; ctx.letterSpacing='0px';
 }
 
@@ -1072,10 +1091,43 @@ function resetGame(){
   spawnWave(1);
 }
 
-window.addEventListener('keydown',e=>{
-  if(e.code==='Space'){
-    if(gameState==='title'||gameState==='gameover'||gameState==='victory'){audioCtx.resume();gameState='playing';resetGame();startBgMusic();}
+function startOrRestart(){
+  if(gameState==='title'||gameState==='gameover'||gameState==='victory'){audioCtx.resume();gameState='playing';resetGame();startBgMusic();}
+}
+
+// ─── TOUCH CONTROLS ───────────────────────────────────────
+// Tap to start. While playing, drag anywhere on the screen to move the ship
+// (it follows your finger's movement, so your thumb never covers it) and it
+// fires automatically while your finger is down.
+let touchId=null, touchLastX=0, touchLastY=0, touchStartedAt=0;
+function touchScale(){ return canvas.width/canvas.getBoundingClientRect().width; }
+window.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse' || e.target===muteBtn) return;
+  e.preventDefault();
+  if(audioCtx.state==='suspended') audioCtx.resume();
+  if(gameState!=='playing'){
+    // short delay so a tap right at game over doesn't skip the screen by accident
+    if(performance.now()-touchStartedAt>600) startOrRestart();
+    return;
   }
+  if(touchId!==null) return;
+  touchId=e.pointerId; touchLastX=e.clientX; touchLastY=e.clientY;
+  keys['Space']=true;
+},{passive:false});
+window.addEventListener('pointermove',e=>{
+  if(e.pointerId!==touchId) return;
+  e.preventDefault();
+  const k=touchScale()*1.25;
+  player.x+=(e.clientX-touchLastX)*k; player.y+=(e.clientY-touchLastY)*k;
+  touchLastX=e.clientX; touchLastY=e.clientY;
+},{passive:false});
+function endTouch(e){ if(e.pointerId!==touchId) return; touchId=null; keys['Space']=false; }
+window.addEventListener('pointerup',endTouch);
+window.addEventListener('pointercancel',endTouch);
+window.addEventListener('contextmenu',e=>{ if(IS_TOUCH) e.preventDefault(); });
+
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space') startOrRestart();
   if(e.code==='KeyM'){ toggleMute(); }
 });
 
@@ -1102,6 +1154,7 @@ function gameLoop(){
 }
 
 initStars(); gameLoop();
+if('serviceWorker' in navigator && /^https?:/.test(location.protocol)) addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script>
 </body>
 </html>
